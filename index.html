@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Voting dApp</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+    <style>
+        body { font-family: -apple-system, sans-serif; background-color: #000; color: #fff; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .card { background: #111; padding: 25px; border-radius: 15px; width: 90%; max-width: 350px; text-align: center; border: 1px solid #333; }
+        input { width: 100%; padding: 12px; margin: 15px 0; border-radius: 8px; border: 1px solid #444; background: #222; color: #fff; box-sizing: border-box; outline: none; }
+        button { width: 100%; padding: 14px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; margin-bottom: 10px; font-size: 15px; }
+        .btn-blue { background: #4f46e5; color: #fff; }
+        .btn-green { background: #10b981; color: #fff; }
+        .btn-gray { background: #333; color: #fff; }
+        #address { font-size: 10px; color: #888; margin-bottom: 20px; word-break: break-all; background: #1a1a1a; padding: 8px; border-radius: 5px; }
+        #status { font-size: 13px; color: #fbbf24; margin-top: 10px; min-height: 20px; }
+        h4 { margin: 15px 0 5px 0; color: #10b981; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h3>🗳️ Voting dApp</h3>
+    <div id="address">Dompet Terputus</div>
+    <button id="connectBtn" class="btn-blue">Hubungkan Phantom</button>
+
+    <input type="text" id="candidateInput" placeholder="Ketik nama kandidat...">
+    
+    <button id="voteBtn" class="btn-green">Kirim Vote</button>
+    <button id="checkBtn" class="btn-gray">Cek Hasil</button>
+
+    <div id="status"></div>
+    <h4 id="resultText"></h4>
+</div>
+
+<script>
+    // ALAMAT KONTRAK KAMU SUDAH TERPASANG
+    const contractAddress = "0xd57eB393E73A98C4F3E9Bd067bFE5D34aCf1fec8"; 
+
+    const abi = [
+        "function vote(string memory candidate) public",
+        "function getVotes(string memory candidate) public view returns (uint256)"
+    ];
+
+    let provider, signer, contract;
+
+    async function connectWallet() {
+        if (window.ethereum) {
+            try {
+                document.getElementById('status').innerText = "Meminta izin dompet...";
+                
+                // Paksa pindah ke jaringan Sepolia
+                await window.ethereum.request({
+                    method: 'wallet_switchEthereumChain',
+                    params: [{ chainId: '0xaa36a7' }], 
+                });
+
+                provider = new ethers.BrowserProvider(window.ethereum);
+                const accounts = await provider.send("eth_requestAccounts", []);
+                signer = await provider.getSigner();
+                contract = new ethers.Contract(contractAddress, abi, signer);
+                
+                document.getElementById('address').innerText = accounts[0];
+                document.getElementById('status').innerText = "✅ Terhubung ke Sepolia";
+                document.getElementById('connectBtn').innerText = "Dompet Terhubung";
+            } catch (err) {
+                console.error(err);
+                document.getElementById('status').innerText = "❌ Koneksi Gagal";
+            }
+        } else {
+            alert("Buka link ini di browser dalam aplikasi Phantom!");
+        }
+    }
+
+    async function castVote() {
+        const name = document.getElementById('candidateInput').value;
+        if (!contract) return alert("Hubungkan dompet dulu!");
+        if (!name) return alert("Masukkan nama kandidat!");
+
+        try {
+            document.getElementById('status').innerText = "Konfirmasi di Phantom...";
+            const tx = await contract.vote(name);
+            document.getElementById('status').innerText = "Menunggu konfirmasi blockchain...";
+            await tx.wait();
+            document.getElementById('status').innerText = "🚀 Vote Berhasil Dicatat!";
+        } catch (err) {
+            console.error(err);
+            document.getElementById('status').innerText = "❌ Transaksi Dibatalkan";
+        }
+    }
+
+    async function check() {
+        const name = document.getElementById('candidateInput').value;
+        if (!contract || !name) return alert("Hubungkan dompet & isi nama");
+        try {
+            const votes = await contract.getVotes(name);
+            document.getElementById('resultText').innerText = name + ": " + votes.toString() + " Suara";
+            document.getElementById('status').innerText = "";
+        } catch (err) {
+            document.getElementById('status').innerText = "Gagal mengambil data";
+        }
+    }
+
+    document.getElementById('connectBtn').onclick = connectWallet;
+    document.getElementById('voteBtn').onclick = castVote;
+    document.getElementById('checkBtn').onclick = check;
+</script>
+
+</body>
+</html>
